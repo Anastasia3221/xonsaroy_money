@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIF Ташкент – калькулятор</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root{--green:#264D43;--gold:#C5A15E;--light:#F7F7F7;--white:#FFFFFF;--text:#222}
+    *{box-sizing:border-box;margin:0;padding:0;font-family:'Poppins',sans-serif}
+    body{background:var(--white);color:var(--text);padding:24px 16px}
+    .wrap{max-width:420px;margin:auto}
+    h1{font-weight:700;font-size:24px;color:var(--green);margin-bottom:24px;text-align:center}
+    label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+    .value{font-weight:700;font-size:18px;color:var(--gold)}
+    input[type=range]{-webkit-appearance:none;width:100%;height:6px;background:#e0e0e0;border-radius:3px;outline:none;margin-bottom:20px}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;background:var(--green);border-radius:50%;cursor:pointer;transition:.2s}
+    input[type=range]::-webkit-slider-thumb:hover{background:var(--gold)}
+    .card{background:var(--light);border-radius:12px;padding:18px 20px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center}
+    .card span{font-weight:700;font-size:20px;color:var(--green)}
+    .radio-row{display:flex;gap:16px;margin-bottom:20px}
+    .radio-row label{font-weight:400;font-size:14px;display:flex;align-items:center;gap:6px}
+    .radio-row input{accent-color:var(--green)}
+    select{width:100%;padding:8px 12px;border-radius:6px;border:1px solid #ccc;margin-bottom:20px;font-size:14px}
+    #chartCanvas{margin-top:24px}
+    .btn{width:100%;background:var(--green);color:var(--white);font-weight:600;font-size:16px;border:none;border-radius:10px;padding:16px;margin-top:24px;cursor:pointer;transition:.3s}
+    .btn:hover{background:var(--gold)}
+  </style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>Калькулятор инвестиций</h1>
+
+  <label>Сумма инвестиций: <span id="sumLabel" class="value">1000</span> USD</label>
+  <input type="range" id="sumSlider" min="1000" max="100000" step="1000" value="1000">
+
+  <label>Довложение: <span id="addLabel" class="value">0</span> USD</label>
+  <input type="range" id="addSlider" min="0" max="5000" step="10" value="0">
+
+  <label>Как часто докладываете?</label>
+  <select id="freq">
+    <option value="1">Ежемесячно</option>
+    <option value="3">Ежеквартально</option>
+    <option value="6">Раз в полгода</option>
+    <option value="12">Ежегодно</option>
+  </select>
+
+  <div class="radio-row">
+    <label><input type="radio" name="out" value="card" checked> Выводить доход на карту</label>
+    <label><input type="radio" name="out" value="broker"> Реинвестировать дивиденд</label>
+  </div>
+
+  <!-- новый ползунок -->
+  <label>Количество лет: <span id="yearsLabel" class="value">1</span></label>
+  <input type="range" id="yearsSlider" min="1" max="10" step="1" value="1">
+
+  <div class="card">
+    <div>Ежемесячный дивиденд (7 % годовых)</div>
+    <span id="monthly">5.83</span> USD
+  </div>
+  <div class="card">
+    <div>Прибыль за весь срок</div>
+    <span id="profitTotal">0.00</span> USD
+  </div>
+  <div class="card">
+    <div>Тело инвестиции</div>
+    <span id="totalInvest">1000</span> USD
+  </div>
+  <div class="card">
+    <div>Накопленная прибыль</div>
+    <span id="totalCapital">1000.00</span> USD
+  </div>
+
+  <canvas id="chartCanvas" width="400" height="250"></canvas>
+
+  <button class="btn">Скачать расчёт</button>
+</div>
+
+<script>
+  const sumSlider  = document.getElementById('sumSlider');
+  const addSlider  = document.getElementById('addSlider');
+  const yearsSlider= document.getElementById('yearsSlider');
+  const freqSel    = document.getElementById('freq');
+  const sumLabel   = document.getElementById('sumLabel');
+  const addLabel   = document.getElementById('addLabel');
+  const yearsLabel = document.getElementById('yearsLabel');
+  const monthly    = document.getElementById('monthly');
+  const profitEl   = document.getElementById('profitTotal');
+  const totalInvestEl = document.getElementById('totalInvest');
+  const totalCapitalEl= document.getElementById('totalCapital');
+  const canvas     = document.getElementById('chartCanvas');
+  const ctx        = canvas.getContext('2d');
+
+  function drawLine(data){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(data.length<2)return;
+    const minV = Math.min(...data), maxV = Math.max(...data);
+    const range = maxV-minV||1;
+    const pad=40, W=canvas.width-2*pad, H=canvas.height-2*pad;
+    ctx.strokeStyle='#e0e0e0';ctx.lineWidth=1;
+    for(let i=0;i<=4;i++){
+      const y=pad+i*H/4;ctx.beginPath();ctx.moveTo(pad,y);ctx.lineTo(pad+W,y);ctx.stroke();
+    }
+    ctx.strokeStyle='#264D43';ctx.lineWidth=3;
+    ctx.beginPath();
+    data.forEach((v,i)=>{
+      const x=pad+(i/(data.length-1))*W;
+      const y=pad+(1-(v-minV)/range)*H;
+      if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.fillStyle='#222';ctx.font='12px Poppins';
+    ctx.fillText('1 мес',pad,canvas.height-10);
+    ctx.fillText(data.length+' мес',pad+W-30,canvas.height-10);
+  }
+
+  function update(){
+    const s    = +sumSlider.value;
+    const a    = +addSlider.value;
+    const years= +yearsSlider.value;
+    const freq = +freqSel.value;
+    const reinvest = document.querySelector('input[name="out"]:checked').value === 'broker';
+
+    sumLabel.textContent  = s.toLocaleString('ru-RU');
+    addLabel.textContent  = a.toLocaleString('ru-RU');
+    yearsLabel.textContent= years;
+
+    let capital = s;
+    let totalAdded = 0;
+    let profit   = 0;
+    const months = [capital];
+
+    const monthsTotal = years * 12;
+    for(let m = 1; m <= monthsTotal; m++){
+      if(m % freq === 0){ capital += a; totalAdded += a; }
+      const p = capital * 0.07 / 12;
+      if(reinvest){ capital += p; }
+      profit += p;
+      months.push(capital);
+    }
+
+    monthly.textContent = (s * 0.07 / 12).toFixed(2);
+    profitEl.textContent   = profit.toFixed(2);
+    totalInvestEl.textContent = (s + totalAdded).toLocaleString('ru-RU');
+    totalCapitalEl.textContent = capital.toLocaleString('ru-RU');
+    drawLine(months);
+  }
+
+  sumSlider.oninput  = update;
+  addSlider.oninput  = update;
+  yearsSlider.oninput= update;
+  freqSel.onchange   = update;
+  document.querySelectorAll('input[name="out"]').forEach(el=>el.onchange=update);
+  update();
+</script>
+
+</body>
+</html>
